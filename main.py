@@ -5,7 +5,7 @@ import pickle
 
 from experiments import print_table, run_experiments, save_tables, summarise
 from functions import BENCHMARKS
-from visualisation import plot_comparison, plot_convergence, plot_landscapes
+from visualisation import plot_comparison, plot_convergence, plot_generations, plot_landscapes
 
 
 def main():
@@ -36,6 +36,7 @@ def main():
     plot_landscapes(graphs)
     plot_convergence(results, graphs, args.budget, args.dim)
     plot_comparison(results, rows, graphs, args.dim)
+    plot_generations(results, graphs, args.dim)
     print(f"\nTables  -> {tables}\nGraphs  -> {graphs}")
 
 

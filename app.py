@@ -75,6 +75,26 @@ def convergence_fig(name, results, budget):
     return fig
 
 
+def generation_fig(name, results):
+    """Best error per generation; GA and MA in separate panels."""
+    f_star = BENCHMARKS[name].optimum_value
+    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
+    for ax, (alg, colour) in zip(axes, (("GA", GA_COLOUR), ("MA", MA_COLOUR))):
+        n = min(len(r.best_history) for r in results[alg])
+        curves = np.maximum(np.array([r.best_history[:n] - f_star for r in results[alg]]), FLOOR)
+        lo, med, hi = np.percentile(curves, [25, 50, 75], axis=0)
+        ax.plot(np.arange(n), med, color=colour, label=f"{alg} (median)")
+        ax.fill_between(np.arange(n), lo, hi, color=colour, alpha=0.2)
+        ax.set_yscale("log")
+        ax.set_xlabel("Generation")
+        ax.set_title(f"{alg}: {n - 1} generations")
+        ax.grid(alpha=0.3, which="both")
+        ax.legend()
+    axes[0].set_ylabel("Error  f(x) - f*")
+    fig.tight_layout()
+    return fig
+
+
 def boxplot_fig(name, results):
     f_star = BENCHMARKS[name].optimum_value
     data = [np.maximum([r.best_f - f_star for r in results[a]], FLOOR) for a in ("GA", "MA")]
@@ -125,6 +145,7 @@ def show_single(saved):
         st.pyplot(convergence_fig(name, results, budget))
     with right:
         st.pyplot(boxplot_fig(name, results))
+    st.pyplot(generation_fig(name, results))
     if dim == 2:
         st.pyplot(landscape_fig(name, results))
 
@@ -158,6 +179,12 @@ with st.sidebar:
     cx_rate = st.slider("Crossover rate", 0.0, 1.0, 0.9, 0.05)
     tour = st.slider("Tournament size", 2, 10, 3)
     blx = st.slider("BLX-alpha", 0.0, 1.0, 0.3, 0.05)
+    sel = st.selectbox("Parent selection", ["tournament", "rank", "roulette"], index=0)
+    cx = st.selectbox("Crossover", ["blx", "arithmetic", "uniform"], index=0)
+    mut = st.selectbox("Mutation", ["gaussian", "uniform"], index=0)
+    sdec = st.checkbox("Decay the Gaussian mutation step", value=True)
+    repl = st.selectbox("Survivor selection", ["generational", "mu_plus_lambda"], index=0)
+    elite = st.slider("Elite size (generational only)", 0, 20, 2)
 
     st.header("Memetic local search (MA only)")
     ls_frac = st.slider("Share of population refined", 0.01, 0.5, 0.05, 0.01)
@@ -175,7 +202,8 @@ st.markdown(f"**{fname}**:  `{bf.formula}`  \n{bf.description}  \n"
             f"Search domain [{bf.lower}, {bf.upper}]^d, global minimum f* = {bf.optimum_value}.")
 
 ga_kw = dict(mutation_sigma=mut_sigma, crossover_rate=cx_rate,
-             tournament_size=int(tour), blx_alpha=blx)
+             tournament_size=int(tour), blx_alpha=blx, selection=sel, crossover=cx,
+             mutation=mut, sigma_decay=sdec, replacement=repl, elite_size=int(elite))
 ma_kw = dict(ga_kw, ls_fraction=ls_frac, ls_iters=int(ls_iters), ls_selection=ls_sel)
 if HAS_LS_START:
     ma_kw["ls_start"] = ls_start

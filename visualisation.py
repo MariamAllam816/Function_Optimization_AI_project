@@ -109,3 +109,33 @@ def plot_comparison(results, rows, outdir: str, dim: int) -> None:
     fig.tight_layout()
     fig.savefig(os.path.join(outdir, "ga_vs_ma_summary.png"), dpi=150)
     plt.close(fig)
+
+
+def plot_generations(results, outdir: str, dim: int) -> None:
+    """Best error per GENERATION, GA and MA in separate panels (median and 25-75% band)."""
+    os.makedirs(outdir, exist_ok=True)
+    names = list(results)
+    fig_all, axes_all = plt.subplots(2, len(names), figsize=(4.2 * len(names), 6.6), squeeze=False)
+    for j, name in enumerate(names):
+        f_star = BENCHMARKS[name].optimum_value
+        fig, axes = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
+        for i, alg in enumerate(("GA", "MA")):
+            runs = results[name][alg]
+            n = min(len(r.best_history) for r in runs)
+            curves = np.maximum(np.array([r.best_history[:n] - f_star for r in runs]), EPS)
+            gen = np.arange(n)
+            q25, med, q75 = np.percentile(curves, [25, 50, 75], axis=0)
+            for ax in (axes[i], axes_all[i][j]):
+                ax.plot(gen, med, color=COLORS[alg], label=f"{alg} (median)")
+                ax.fill_between(gen, q25, q75, color=COLORS[alg], alpha=0.2)
+                ax.set_yscale("log")
+                ax.set(title=f"{alg} on {name} (d={dim}): {n - 1} generations",
+                       xlabel="generation", ylabel="error  f(x) - f*")
+                ax.grid(alpha=0.3)
+                ax.legend()
+        fig.tight_layout()
+        fig.savefig(os.path.join(outdir, f"generations_{name.lower()}.png"), dpi=150)
+        plt.close(fig)
+    fig_all.tight_layout()
+    fig_all.savefig(os.path.join(outdir, "generations_all.png"), dpi=150)
+    plt.close(fig_all)
